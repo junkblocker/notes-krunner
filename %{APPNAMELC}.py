@@ -167,7 +167,21 @@ def emacs_opener(path, line=None):
     command = [str(editor), "--editor=emacs", "--no-wait"]
     if line is not None:
         command.append(f"+{line}")
-    return [*command, str(path)]
+    command.append(str(path))
+    if shutil.which("systemctl"):
+        # An enabled service can also be starting Emacs. Wait for it in the
+        # launcher subprocess so e does not start a second daemon.
+        return [
+            "/bin/sh",
+            "-c",
+            'if systemctl --user is-enabled --quiet emacs.service 2>/dev/null; then\n'
+            '    systemctl --user start emacs.service || exit\n'
+            'fi\n'
+            'exec "$@"',
+            "notes-krunner",
+            *command,
+        ]
+    return command
 
 
 def get_opener(data: str):

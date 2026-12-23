@@ -78,6 +78,39 @@ class NotesTests(unittest.TestCase):
             self.runner.Run(self.runner.Match("other")[0][0], "")
             self.assertEqual(open_note.call_args.args[0][0], "xdg-open")
 
+    def test_managed_emacs_starts_before_opening_the_note(self):
+        bin_dir = self.root / "bin"
+        bin_dir.mkdir()
+        events = self.root / "launch.log"
+        editor = bin_dir / "e"
+        editor.write_text('#!/bin/sh\nprintf "editor\\n" >> "$LAUNCH_LOG"\n')
+        systemctl = bin_dir / "systemctl"
+        systemctl.write_text(
+            '#!/bin/sh\nprintf "%s\\n" "$2" >> "$LAUNCH_LOG"\n'
+            'if [ "$2" = is-enabled ]; then exit "$UNIT_ENABLED"; fi\n'
+            'exit "$UNIT_START"\n'
+        )
+        editor.chmod(0o755)
+        systemctl.chmod(0o755)
+
+        for enabled, start, status, expected in (
+            ("0", "0", 0, ["is-enabled", "start", "editor"]),
+            ("0", "1", 1, ["is-enabled", "start"]),
+            ("1", "0", 0, ["is-enabled", "editor"]),
+        ):
+            with self.subTest(enabled=enabled, start=start):
+                events.write_text("")
+                with patch.dict(os.environ, {
+                    "HOME": str(self.root),
+                    "PATH": str(bin_dir),
+                    "LAUNCH_LOG": str(events),
+                    "UNIT_ENABLED": enabled,
+                    "UNIT_START": start,
+                }):
+                    command = plugin.get_opener(f"{self.root}|literal[one].org")
+                    self.assertEqual(subprocess.run(command).returncode, status)
+                self.assertEqual(events.read_text().splitlines(), expected)
+
     def test_wox_create_label_and_action_both_include_extension_dot(self):
         with patch.object(plugin.shutil, "which", return_value=None):
             rows = self.runner.Match("wox")

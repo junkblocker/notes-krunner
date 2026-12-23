@@ -32,6 +32,8 @@ An existing filename that matches the word, phrase, or its hyphenated name
 blocks creation in all configured folders. The filename check ignores case.
 When `~/bin/e` is available, selecting an Org note or an Org creation
 result opens it in Emacs.
+When the systemd user service `emacs.service` is enabled, the runner waits
+for it to start before opening the note.
 Existing notes rank first. Valid actions appear under **Create Note**, even
 when all ten note results are present.
 The optional `agrepr` fuzzy fallback runs only when installed and ordinary search
