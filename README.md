@@ -30,6 +30,8 @@ Creation choices stay within the configured folders. A word such as `wox`
 offers `wox.org` and a phrase such as `example word` offers `example-word.org`.
 An existing filename that matches the word, phrase, or its hyphenated name
 blocks creation in all configured folders. The filename check ignores case.
+When `~/bin/e` is available, selecting an Org note or an Org creation
+result opens it in Emacs.
 Existing notes rank first. Valid actions appear under **Create Note**, even
 when all ten note results are present.
 The optional `agrepr` fuzzy fallback runs only when installed and ordinary search

@@ -50,6 +50,34 @@ class NotesTests(unittest.TestCase):
         self.assertEqual(results[0][4], 1.0)
         self.assertFalse(any(row[1].startswith("Create ") for row in results))
 
+    def test_org_actions_open_emacs_from_the_desktop_session(self):
+        editor = self.root / "bin/e"
+        editor.parent.mkdir()
+        editor.touch(mode=0o755)
+        obsidian = self.root / "Applications/Obsidian.AppImage"
+        obsidian.parent.mkdir()
+        obsidian.touch()
+        spaced = self.root / "Spaced Note.org"
+        spaced.touch()
+        with (
+            patch.dict(os.environ, {"HOME": str(self.root), "EDITOR": "nvim"}),
+            patch.object(plugin.shutil, "which", return_value=None),
+            patch.object(plugin.subprocess, "Popen") as open_note,
+        ):
+            for query, note in (
+                ("Spaced Note", spaced),
+                ("literal[one]", self.root / "literal[one].org"),
+                ("fresh-note", self.root / "fresh-note.org"),
+            ):
+                with self.subTest(query=query):
+                    result = self.runner.Match(query)[0]
+                    self.runner.Run(result[0], "")
+                    open_note.assert_called_with(
+                        [str(editor), "--editor=emacs", "--no-wait", str(note)]
+                    )
+            self.runner.Run(self.runner.Match("other")[0][0], "")
+            self.assertEqual(open_note.call_args.args[0][0], "xdg-open")
+
     def test_wox_create_label_and_action_both_include_extension_dot(self):
         with patch.object(plugin.shutil, "which", return_value=None):
             rows = self.runner.Match("wox")

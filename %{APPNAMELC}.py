@@ -160,16 +160,27 @@ class NoteIndex:
         return False
 
 
+def emacs_opener(path, line=None):
+    editor = Path.home() / "bin/e"
+    if not os.access(editor, os.X_OK):
+        return None
+    command = [str(editor), "--editor=emacs", "--no-wait"]
+    if line is not None:
+        command.append(f"+{line}")
+    return [*command, str(path)]
+
+
 def get_opener(data: str):
     (vault, note) = data.rsplit("|")
     datapath = str(Path(vault, note))
+    emacs = emacs_opener(datapath)
+    if emacs and (Path(note).suffix.casefold() == ".org" or " " in note):
+        return emacs
 
     # Obsidian has issues opening paths with spaces in them even when URL escaped
     # Kate's preview plugin seems to be having issues
     # nvim's markdown rendering with the right plugins is really good now
     if " " in note:
-        if Path(os.environ["HOME"] + "/bin/e").exists():
-            return [os.environ["HOME"] + "/bin/e", datapath]
         if Path("/usr/bin/nvim-qt").exists():
             return ["/usr/bin/nvim-qt", datapath]
         elif Path("/usr/bin/kate").exists():
@@ -189,8 +200,10 @@ def get_opener(data: str):
             f"obsidian://new?vault=notes&file={quote(note)}",
         ]
 
+    if emacs:
+        return emacs
+
     for opt in (
-        os.environ["HOME"] + "/bin/e",
         "/usr/bin/nvim-qt",
         "/usr/bin/kate",
         "/usr/bin/kwrite",
@@ -474,11 +487,7 @@ class Runner(dbus.service.Object):
                     path.is_relative_to(folder.resolve()) for folder in self.index.folders
                 ):
                     return
-                editor = Path.home() / "bin/e"
-                opener = (
-                    [str(editor), "--editor=emacs", f"+{line}", str(path)]
-                    if os.access(editor, os.X_OK) else ["xdg-open", str(path)]
-                )
+                opener = emacs_opener(path, line) or ["xdg-open", str(path)]
             else:
                 opener = get_opener(data)
             if opener:
